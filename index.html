@@ -1,0 +1,213 @@
+<!-- filename: index.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>World Map Search</title>
+  <!-- Leaflet CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: Arial, sans-serif;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    header {
+      background: #1f2933;
+      color: #fff;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    header h1 {
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .search-container {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    #searchInput {
+      padding: 6px 8px;
+      border-radius: 4px;
+      border: 1px solid #ccc;
+      min-width: 260px;
+      font-size: 14px;
+    }
+
+    #searchButton {
+      padding: 6px 12px;
+      border: none;
+      border-radius: 4px;
+      background-color: #2563eb;
+      color: #fff;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    #searchButton:hover {
+      background-color: #1d4ed8;
+    }
+
+    #status {
+      margin-left: 12px;
+      font-size: 13px;
+      color: #facc15;
+    }
+
+    #map {
+      flex: 1;
+    }
+
+    /* Small screens */
+    @media (max-width: 600px) {
+      header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+      }
+      .search-container {
+        width: 100%;
+      }
+      #searchInput {
+        flex: 1;
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>World Map Place Search</h1>
+    <div class="search-container">
+      <input
+        type="text"
+        id="searchInput"
+        placeholder="Search any place (e.g., Chennai, Eiffel Tower)..."
+      />
+      <button id="searchButton">Search</button>
+      <span id="status"></span>
+    </div>
+  </header>
+
+  <div id="map"></div>
+
+  <!-- Leaflet JS -->
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+
+  <script>
+    // Initialize map (center of world)
+    const map = L.map("map").setView([20, 0], 2);
+
+    // Add OpenStreetMap tile layer
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+
+    let marker = null;
+
+    const input = document.getElementById("searchInput");
+    const button = document.getElementById("searchButton");
+    const statusSpan = document.getElementById("status");
+
+    // Helper to set status message
+    function setStatus(message, isError = false) {
+      statusSpan.textContent = message;
+      statusSpan.style.color = isError ? "#f97373" : "#facc15";
+    }
+
+    // Search function using Nominatim (OpenStreetMap geocoding API)
+    async function searchPlace() {
+      const query = input.value.trim();
+      if (!query) {
+        setStatus("Please enter a place name.", true);
+        return;
+      }
+
+      setStatus("Searching...");
+
+      try {
+        // Nominatim API for geocoding text to lat/lon
+        const url =
+          "https://nominatim.openstreetmap.org/search?format=json&q=" +
+          encodeURIComponent(query);
+
+        const response = await fetch(url, {
+          headers: {
+            "Accept-Language": "en"
+          }
+        });
+
+        if (!response.ok) {
+          throw new Error("Network error");
+        }
+
+        const results = await response.json();
+
+        if (!results || results.length === 0) {
+          setStatus("Place not found. Try another search.", true);
+          return;
+        }
+
+        // Take first result as best match
+        const place = results[0];
+        const lat = parseFloat(place.lat);
+        const lon = parseFloat(place.lon);
+
+        // Move map and add marker
+        map.setView([lat, lon], 13);
+
+        if (marker) {
+          map.removeLayer(marker);
+        }
+
+        marker = L.marker([lat, lon]).addTo(map);
+        marker.bindPopup(
+          `<b>${place.display_name}</b><br>Lat: ${lat.toFixed(
+            5
+          )}, Lon: ${lon.toFixed(5)}`
+        ).openPopup();
+
+        setStatus("Showing: " + place.display_name);
+      } catch (err) {
+        console.error(err);
+        setStatus("Error while searching. Please try again.", true);
+      }
+    }
+
+    // Button click
+    button.addEventListener("click", searchPlace);
+
+    // Enter key in input
+    input.addEventListener("keyup", function (e) {
+      if (e.key === "Enter") {
+        searchPlace();
+      }
+    });
+  </script>
+</body>
+</html>
